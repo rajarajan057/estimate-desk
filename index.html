@@ -18,6 +18,8 @@
   1.1 adds stock. Stock in hand is never stored: it is worked out each time as
   (loads entered + count corrections) minus (lines of orders whose vehicle has left, unless the line went direct from the supplier).
   So "Undo last step" puts the stock back by itself, and a removed entry stays in the record, struck out.
+  1.2 adds the desktop layout: on a wide screen (1280 px or more) every page is shown at once in four panels under a row of numbers,
+  and the page itself never scrolls. A long list scrolls inside its own panel. Same code, same data rules; a computer keeps its own copy.
 -->
 <style>
 :root{
@@ -144,11 +146,64 @@ ol.help li{margin-bottom:10px}
 .hrow .link{grid-column:1/-1;justify-self:start;min-height:44px;font-size:14px}
 .warnline{grid-column:1/-1;color:var(--late);font-size:13.5px;font-weight:500}
 .chip.wrap{white-space:normal;text-align:left;padding:8px 16px}
+/* desktop (1.2): every page at once, in panels. The page itself never scrolls; a long list scrolls inside its own panel */
+body.desk{--tap:36px;font-size:14.5px;overflow:hidden}
+body.desk #app{max-width:none;height:100vh;min-height:0;border:0;background:var(--panel);overflow:clip}
+body.desk header{position:static;min-height:52px;padding:6px 16px}
+body.desk header .pill{min-height:36px}
+body.desk .strip{min-height:32px;padding:6px 16px}
+body.desk main{padding:10px 16px 12px;min-height:0;display:flex;flex-direction:column;gap:10px}
+body.desk nav{display:none}
+.kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;flex:none}
+.kg{background:var(--ground);border:1px solid var(--line);border-radius:var(--r);padding:8px 14px 9px}
+.kg h2{margin:0 0 3px;font-size:11.5px}
+.kr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.kpi{display:block;border:0;background:none;text-align:left;padding:0;min-width:0}
+.kpi b{display:block;font-size:21px;letter-spacing:-.01em;white-space:nowrap}
+.kpi span{display:block;font-size:12.5px;line-height:1.2;color:var(--muted)}
+.kpi.alert b{color:var(--late)}
+button.kpi:hover span,button.kpi:focus-visible span{text-decoration:underline}
+.panes{flex:1;min-height:0;display:grid;grid-template-columns:minmax(330px,1.1fr) minmax(330px,1.8fr) minmax(270px,1fr) minmax(270px,1fr);gap:12px}
+.pane{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--ground);border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.pane.flash{outline:2px solid var(--go);outline-offset:-2px}
+.pane .ph{flex:none;margin:0;padding:10px 14px 8px;border-bottom:1px solid var(--line);color:var(--ink)}
+.pb{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:10px 14px;overscroll-behavior:contain}
+.pb h2{margin:9px 0 4px}
+.pb h2:first-child{margin-top:0}
+.pf:empty{display:none}
+.pf .bar{position:static;transform:none;width:auto;max-width:none;padding:8px 14px}
+.pf .bar .tot b{font-size:20px}
+body.desk .btn{min-height:40px;font-size:14.5px;padding:0 14px}
+body.desk .acts .btn{min-height:var(--tap);font-size:14px}
+body.desk .chips.scroll{flex-wrap:wrap;overflow:visible;margin:0;padding:0}
+body.desk #custChips{max-height:86px;overflow-y:auto}
+body.desk .chip{padding:0 13px}
+body.desk .item{padding:4px 0}
+body.desk .pane .sub .link{min-height:22px}
+body.desk .quick{display:none}
+body.desk .step{gap:4px}
+body.desk .qty{width:56px;height:34px;font-size:16px}
+body.desk .step button{width:30px;height:30px;font-size:17px}
+body.desk .card{padding:10px 12px;margin-bottom:10px}
+body.desk .card .who,body.desk .card .amt{font-size:15.5px}
+body.desk .card .what{font-size:13.5px;margin-bottom:8px}
+body.desk .track{margin:8px 0 10px}
+body.desk .big{font-size:30px}
+body.desk .pane .link{min-height:30px;font-size:13.5px;margin-right:10px}
+body.desk .srow{min-height:44px;padding:5px 0}
+body.desk .sq{font-size:17px}
+body.desk .hrow{padding:6px 0;font-size:13.5px}
+body.desk .pb[data-p=orders]{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;align-content:start}
+body.desk .pb[data-p=orders]>.chips{grid-column:1/-1;margin-bottom:0!important}
+body.desk .pb[data-p=orders]>.empty{grid-column:1/-1}
+body.desk .pb[data-p=orders]>.card{margin-bottom:0}
+body.desk .scrim{align-items:center}
+body.desk .sheet{max-width:480px;max-height:88vh;border-radius:18px}
 </style>
 </head>
 <body>
 <div id="app">
-  <header><h1 id="shop"></h1><button class="pill" data-act="prices" id="bPrices"></button><button class="pill" data-act="lang" id="bLang"></button></header>
+  <header><h1 id="shop"></h1><span id="deskBtns" style="display:contents"></span><button class="pill" data-act="prices" id="bPrices"></button><button class="pill" data-act="lang" id="bLang"></button></header>
   <button class="strip" id="strip" hidden></button>
   <main id="view"></main>
   <div id="bar"></div>
@@ -158,7 +213,7 @@ ol.help li{margin-bottom:10px}
 <input type="file" id="rf" hidden>
 <script>
 "use strict";
-const VER="1.1";
+const VER="1.2";
 /* ---------- words ---------- */
 const W = {
  en:{app:"Estimate Desk",tagline:"Make an estimate, send it on WhatsApp, follow the order, see who owes you and what stock is left.",langLab:"Language",yourShop:"Your shop",shopName:"Shop name",shopPhone:"Shop phone number",
@@ -190,7 +245,7 @@ const W = {
   kStart:"Count the stock once to start. After that the app keeps the number: it goes up when you enter a load that came in, and down when you tap Vehicle left.",
   kItem:"Which item",kQty:"How much came",kSup:"Supplier",kBill:"Bill number",kAmt:"Bill amount ₹",kInNote:"Enter this when the goods are in the shop, not when the bill comes.",
   kCountNote:"Type what is in the shop now. Leave a box empty to skip that item.",kApp:n=>`App says ${n}`,kLowAt:"Warn me when it falls to",kHist:"Recent",kCorr:"counted",
-  kOnly:n=>`Only ${n} free in the shop`,kDirect:"Direct from supplier",kDirQ:"Which items went direct from the supplier?",kDirNote:"Items sent direct do not reduce the shop's stock.",kDirTag:"direct",kVoid:"Remove this entry",kRemoved:"removed",kLowH:"Low stock",
+  kOnly:n=>`Only ${n} free in the shop`,kDirect:"Direct from supplier",kDirQ:"Which items went direct from the supplier?",kDirNote:"Items sent direct do not reduce the shop's stock.",kDirTag:"direct",kVoid:"Remove this entry",kRemoved:"removed",kLowH:"Low stock",wNow:"To do now",wNote:"This computer keeps its own copy. To see the phone's entries here: save a backup on the phone, then bring it back here.",
   h1:"Morning: tap Prices and type today's price.",h2:"Customer calls: tap the name, tap the quantity, tap Make estimate, tap Send on WhatsApp.",h3:"Customer says yes: in Orders tap Customer said yes. Later tap Vehicle left, Delivered, Money received.",h4:"Dues shows who owes you. Tap Remind and the message is ready.",h5:"Once a week: Today, Settings and backup, Save a backup.",
   mEst:d=>`Estimate ${d.no}`,mTotal:"Total",mIncl:"GST included",mDel:"Delivery",mYes:"Reply YES to confirm.",mRem:(n,a,d)=>`Hello ${n}, a reminder: ₹${a} is pending for the load delivered ${d}. Please pay when you can. Thank you.`,mNudge:(n,no,a)=>`Hello ${n}, shall I confirm estimate ${no} for ₹${a}? Prices may change tomorrow.`},
  ta:{app:"Estimate Desk",tagline:"மதிப்பீடு தயார் செய்து வாட்ஸ்அப்பில் அனுப்புங்கள். ஆர்டரை கவனியுங்கள். யார் பணம் தர வேண்டும், கடையில் ஸ்டாக் எவ்வளவு உள்ளது என்று பாருங்கள்.",langLab:"மொழி",yourShop:"உங்கள் கடை",shopName:"கடை பெயர்",shopPhone:"கடை போன் எண்",
@@ -222,7 +277,7 @@ const W = {
   kStart:"தொடங்க ஒரு முறை ஸ்டாக்கை எண்ணி போடுங்கள். அதன் பிறகு ஆப் கணக்கு வைக்கும்: வந்த சரக்கை போட்டால் கூடும், 'வண்டி புறப்பட்டது' தொட்டால் குறையும்.",
   kItem:"எந்த பொருள்",kQty:"எவ்வளவு வந்தது",kSup:"சப்ளையர்",kBill:"பில் எண்",kAmt:"பில் தொகை ₹",kInNote:"சரக்கு கடைக்கு வந்த பிறகே இதை போடுங்கள், பில் வந்தவுடன் அல்ல.",
   kCountNote:"இப்போது கடையில் உள்ளதை போடுங்கள். எண்ணாத பொருளை காலியாக விடுங்கள்.",kApp:n=>`ஆப் கணக்கு: ${n}`,kLowAt:"இவ்வளவுக்கு குறைந்தால் எச்சரி",kHist:"சமீபத்தியவை",kCorr:"எண்ணியது",
-  kOnly:n=>`கடையில் மீதம் ${n} மட்டுமே`,kDirect:"சப்ளையரிடமிருந்து நேரடியாக",kDirQ:"எந்த பொருட்கள் சப்ளையரிடமிருந்து நேரடியாக போனது?",kDirNote:"நேரடியாக போன பொருட்கள் கடை ஸ்டாக்கை குறைக்காது.",kDirTag:"நேரடி",kVoid:"இந்த பதிவை நீக்கு",kRemoved:"நீக்கப்பட்டது",kLowH:"ஸ்டாக் குறைவு",
+  kOnly:n=>`கடையில் மீதம் ${n} மட்டுமே`,kDirect:"சப்ளையரிடமிருந்து நேரடியாக",kDirQ:"எந்த பொருட்கள் சப்ளையரிடமிருந்து நேரடியாக போனது?",kDirNote:"நேரடியாக போன பொருட்கள் கடை ஸ்டாக்கை குறைக்காது.",kDirTag:"நேரடி",kVoid:"இந்த பதிவை நீக்கு",kRemoved:"நீக்கப்பட்டது",kLowH:"ஸ்டாக் குறைவு",wNow:"இப்போது செய்ய வேண்டியது",wNote:"இந்த கம்ப்யூட்டரில் தனி நகல் இருக்கும். போனில் உள்ள பதிவுகளை இங்கே பார்க்க: போனில் பேக்அப் சேமித்து, அதை இங்கே மீட்டெடுங்கள்.",
   h1:"காலை: 'விலை' தொட்டு இன்றைய விலை போடுங்கள்.",h2:"வாடிக்கையாளர் அழைத்தால்: பெயரை தொடுங்கள், அளவை தொடுங்கள், 'மதிப்பீடு தயார்' தொடுங்கள், 'வாட்ஸ்அப்பில் அனுப்பு' தொடுங்கள்.",h3:"வாடிக்கையாளர் சரி என்றால்: 'ஆர்டர்கள்' பக்கத்தில் 'ஆர்டர் உறுதி' தொடுங்கள். பிறகு 'வண்டி புறப்பட்டது', 'டெலிவரி ஆனது', 'பணம் வந்தது'.",h4:"'பாக்கி' பக்கம் யார் பணம் தர வேண்டும் என்று காட்டும். 'நினைவூட்டு' தொட்டால் செய்தி தயார்.",h5:"வாரம் ஒரு முறை: 'இன்று' பக்கம், 'அமைப்பு மற்றும் பேக்அப்', 'பேக்அப் சேமி'.",
   mEst:d=>`மதிப்பீடு ${d.no}`,mTotal:"மொத்தம்",mIncl:"GST சேர்த்து",mDel:"டெலிவரி",mYes:"உறுதி செய்ய YES என்று பதில் அனுப்புங்கள்.",mRem:(n,a,d)=>`வணக்கம் ${n}, ${d} டெலிவரி ஆன லோடுக்கு ₹${a} பாக்கி உள்ளது. முடிந்தபோது செலுத்தவும். நன்றி.`,mNudge:(n,no,a)=>`வணக்கம் ${n}, மதிப்பீடு ${no} (₹${a}) உறுதி செய்யலாமா? நாளை விலை மாறலாம்.`}
 };
@@ -270,6 +325,10 @@ let saveFailed=false;
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));saveFailed=false}catch(e){saveFailed=true}};
 /* ---------- helpers ---------- */
 const t=k=>W[S.lang][k], $=s=>document.querySelector(s);
+/* desktop: on a wide screen every page is drawn at once, each into its own panel */
+const MQ=matchMedia("(min-width:1280px) and (min-height:560px)");
+let deskOn=false, host=null, hostBar=null, rc=0, downAt=0, typedAt=0;
+const V=()=>host||$("#view"), BAR=()=>hostBar||(deskOn?$("#p-new .pf"):$("#bar")), TI=()=>deskOn?' tabindex="-1"':"";
 const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const rs=n=>Math.round(n).toLocaleString("en-IN");
 const num=v=>{const n=parseFloat(String(v).replace(/,/g,""));return isFinite(n)&&n>0?Math.round(n*100)/100:0};
@@ -307,6 +366,7 @@ function histHTML(id,n){
     const note=e.k==="out"?`${cust(e.d.cust).name} · ${e.d.no}`:e.k==="in"?[e.m.sup,e.m.bill,e.m.amt?"₹"+rs(e.m.amt):""].filter(Boolean).join(" · "):`${t("kCorr")} ${qn(e.m.to)}`;
     return `<div class="hrow ${v?"void":""}"><span>${id?"":`<b>${esc(iname(e.i))}</b> · `}${dateStr(e.at)}${note?" · "+esc(note):""}${v?" · "+t("kRemoved"):""}</span><span class="${e.q<0?"neg":"pos"}">${e.q<0?"−":"+"}${qn(Math.abs(e.q))} ${u}</span>${id&&e.m&&!v?`<button class="link danger" data-act="moveVoid" data-id="${e.m.id}">${t("kVoid")}</button>`:""}</div>`}).join("")||`<div class="empty">${t("none")}</div>`;
 }
+const quietD=d=>d.status==="sent"&&Date.now()-d.sentAt>3*H;
 const STEPS=["sent","order","out","delivered","paid"], SLAB={sent:"sSent",order:"sOrder",out:"sOut",delivered:"sDel",paid:"sPaid",lost:"sLost"};
 const dateStr=ms=>new Date(ms).toLocaleDateString(S.lang==="ta"?"ta-IN":"en-IN",{day:"numeric",month:"short"});
 const ymd=ms=>{const d=new Date(ms),p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`};
@@ -335,7 +395,7 @@ function slipHTML(d){
   <div class="foot">${S.gstIncl?t("inclGst")+" ":""}${t("valid")} ${t("notInv")}</div></div>`;
 }
 function vWelcome(){
-  $("#view").innerHTML=`<div class="big" style="font-size:30px;margin-top:8px">${t("app")}</div><p class="sub" style="margin:8px 0 20px">${t("tagline")}</p>
+  V().innerHTML=`<div class="big" style="font-size:30px;margin-top:8px">${t("app")}</div><p class="sub" style="margin:8px 0 20px">${t("tagline")}</p>
   <h2>${t("langLab")}</h2><div class="chips"><button class="chip ${S.lang==="ta"?"on":""}" data-act="setLang" data-id="ta">தமிழ்</button><button class="chip ${S.lang==="en"?"on":""}" data-act="setLang" data-id="en">English</button></div>
   <h2>${t("yourShop")}</h2>
   <input class="field" id="wName" value="${esc(S.shop.name)}" placeholder="${t("shopName")}" aria-label="${t("shopName")}" autocomplete="off">
@@ -343,7 +403,7 @@ function vWelcome(){
   <button class="btn wide" style="margin-top:16px" data-act="start">${t("start")}</button>
   <div style="margin-top:10px"><button class="link" data-act="sampleOn">${t("trySample")}</button></div>
   <div><button class="link" data-act="restorePick">${t("haveBackup")}</button></div>`;
-  $("#bar").innerHTML="";
+  BAR().innerHTML="";
 }
 function custChips(){
   const d=S.draft, q=(d.q||"").trim().toLowerCase(), qd=q.replace(/\D/g,"");
@@ -355,7 +415,7 @@ function custChips(){
 }
 function vNew(){
   const d=S.draft, lines=draftLines(), m=money(lines,d.disc), hasBags=lines.some(l=>item(l.i).unit==="bag"), L=sellable(), c=d.cust&&cust(d.cust);
-  $("#view").innerHTML=`
+  V().innerHTML=`
   <h2>${t("who")}</h2>
   ${S.cust.length>6?`<input class="field" id="cq" value="${esc(d.q||"")}" placeholder="${t("search")}" aria-label="${t("search")}" autocomplete="off" style="margin-bottom:8px">`:""}
   <div class="chips scroll" id="custChips">${custChips()}</div>
@@ -364,8 +424,8 @@ function vNew(){
     <button class="btn ghost wide" style="margin-top:8px" data-act="saveCust">${t("save")}</button>`:""}
   <h2>${t("items")}</h2>
   ${L.length?L.map(i=>{const q=d.qty[i.id]||0,tr=tracked(i.id),h=tr?onHand(i.id):0,f=tr?r2(h-booked(i.id)):0;return `<div class="item ${q?"has":""}"><div><b>${esc(iname(i.id))}</b><div class="rate">₹${rs(rateOf(i))} / ${unit(i.unit,1)}${tr?` · ${t("kHas")(qn(h))}`:""}</div></div>
-    <div class="step"><button data-act="dec" data-id="${i.id}" aria-label="less">−</button><input class="qty" inputmode="decimal" data-qty="${i.id}" value="${q||""}" placeholder="0" aria-label="${esc(iname(i.id))}"><button data-act="inc" data-id="${i.id}" aria-label="more">+</button></div>
-    ${tr&&q>f?`<div class="warnline">${t("kOnly")(qn(Math.max(0,f))+" "+unit(i.unit,Math.max(0,f)))}</div>`:""}<div class="quick">${(UNITS[i.unit]||[1,10]).map(n=>`<button data-act="add" data-id="${i.id}" data-n="${n}">+${n} ${unit(i.unit,n)}</button>`).join("")}</div></div>`}).join("")
+    <div class="step"><button data-act="dec" data-id="${i.id}" aria-label="less"${TI()}>−</button><input class="qty" inputmode="decimal" data-qty="${i.id}" value="${q||""}" placeholder="0" aria-label="${esc(iname(i.id))}"><button data-act="inc" data-id="${i.id}" aria-label="more"${TI()}>+</button></div>
+    ${tr&&q>f?`<div class="warnline">${t("kOnly")(qn(Math.max(0,f))+" "+unit(i.unit,Math.max(0,f)))}</div>`:""}<div class="quick">${(UNITS[i.unit]||[1,10]).map(n=>`<button data-act="add" data-id="${i.id}" data-n="${n}"${TI()}>+${n} ${unit(i.unit,n)}</button>`).join("")}</div></div>`}).join("")
    :`<div class="empty">${t("setPrices")}<br><button class="btn" style="margin-top:12px" data-act="prices">${t("openPrices")}</button></div>`}
   <h2>${t("where")}</h2>
   <input class="field" id="site" value="${esc(d.site)}" placeholder="${t("site")}" aria-label="${t("site")}" autocomplete="off">
@@ -375,8 +435,11 @@ function vNew(){
   <div class="chips"><button class="chip ${d.disc.t==="none"?"on":""}" data-act="disc" data-t="none" data-v="0">${t("dNone")}</button>
     ${hasBags||!lines.length?S.discBag.filter(n=>n>0).map(n=>`<button class="chip ${d.disc.t==="bag"&&d.disc.v===n?"on":""}" data-act="disc" data-t="bag" data-v="${n}">${t("dBag")(n)}</button>`).join(""):""}
     <button class="chip ${d.disc.t==="flat"?"on":""}" data-act="discFlat">${t("dFlat")}${d.disc.t==="flat"?" "+rs(d.disc.v):""}</button></div>`;
-  const ready=d.cust&&lines.length;
-  $("#bar").innerHTML=`<div class="bar"><div class="tot"><small>${ready?t("total")+(m.off?` · ${t("disc")} −₹${rs(m.off)}`:""):t("pick")}</small><b>₹${rs(m.total)}</b></div>
+  newBar();
+}
+function newBar(){
+  const d=S.draft, lines=draftLines(), m=money(lines,d.disc), ready=d.cust&&lines.length;
+  BAR().innerHTML=`<div class="bar"><div class="tot"><small>${ready?t("total")+(m.off?` · ${t("disc")} −₹${rs(m.off)}`:""):t("pick")}</small><b>₹${rs(m.total)}</b></div>
     <button class="btn" data-act="make" ${ready?"":"disabled"}>${t("make")}</button></div>`;
 }
 function cardHTML(d){
@@ -384,39 +447,39 @@ function cardHTML(d){
   const next={sent:["yes","toOrder"],order:["dispatch","toOut"],out:["delivered","toDel"],delivered:["paid","toPaid"]}[d.status];
   return `<div class="card"><div class="top"><span class="who">${esc(c.name)}</span><span class="amt">₹${rs(m.total)}</span></div>
    <div class="what">${esc(d.no)} · ${dateStr(d.sentAt)} · ${esc(what(d))}</div>
-   <span class="tag ${d.status==="paid"?"go":d.status==="lost"?"late":""}">${t(SLAB[d.status])}</span>${d.ver>1?`<span class="tag">${t("ver")(d.ver)}</span>`:""}${m.off?`<span class="tag">${t("disc")} −₹${rs(m.off)}</span>`:""}${got&&d.status!=="paid"?`<span class="tag go">${t("got")(rs(got),rs(m.total))}</span>`:""}
+   <span class="tag ${d.status==="paid"?"go":d.status==="lost"?"late":""}">${t(SLAB[d.status])}</span>${d.ver>1?`<span class="tag">${t("ver")(d.ver)}</span>`:""}${m.off?`<span class="tag">${t("disc")} −₹${rs(m.off)}</span>`:""}${got&&d.status!=="paid"?`<span class="tag go">${t("got")(rs(got),rs(m.total))}</span>`:""}${deskOn&&quietD(d)?`<span class="tag late">${t("noAns")} · ${t("hrs")((Date.now()-d.sentAt)/H)}</span>`:""}
    ${d.status!=="lost"?`<div class="track">${STEPS.map((s,i)=>`<span class="${i<=si?"done":""}"></span>`).join("")}</div>`:""}
    ${next?`<div class="acts"><button class="btn" data-act="${next[1]}" data-id="${d.id}">${t(next[0])}</button>
      ${d.status==="sent"?`<button class="btn ghost" data-act="rediscount" data-id="${d.id}">${t("discBtn")}</button>`:""}
      ${d.status==="order"&&d.lines.some(l=>tracked(l.i))?`<button class="btn ghost" data-act="toOutDirect" data-id="${d.id}">${t("kDirect")}</button>`:""}</div>`:""}
-   ${d.status==="sent"?`<button class="link" data-act="lost" data-id="${d.id}">${t("no")}</button>`:`<button class="link" data-act="back" data-id="${d.id}">${t("undo")}</button>`}</div>`;
+   ${d.status==="sent"?`<button class="link" data-act="lost" data-id="${d.id}">${t("no")}</button>${deskOn&&quietD(d)?`<button class="link" data-act="nudge" data-id="${d.id}">${t("nudge")}</button>`:""}`:`<button class="link" data-act="back" data-id="${d.id}">${t("undo")}</button>`}</div>`;
 }
 function vOrders(){
   const F={all:d=>true,wait:d=>d.status==="sent",deliver:d=>d.status==="order"||d.status==="out",collect:d=>d.status==="delivered"};
   const list=S.docs.filter(F[S.filter]).sort((a,b)=>b.sentAt-a.sentAt).slice(0,80);
-  $("#view").innerHTML=`<div class="chips scroll" style="margin-bottom:14px">${[["all","fAll"],["wait","fWait"],["deliver","fDeliver"],["collect","fCollect"]].map(f=>
+  V().innerHTML=`<div class="chips scroll" style="margin-bottom:14px">${[["all","fAll"],["wait","fWait"],["deliver","fDeliver"],["collect","fCollect"]].map(f=>
     `<button class="chip ${S.filter===f[0]?"on":""}" data-act="filter" data-id="${f[0]}">${t(f[1])} <span style="opacity:.6">${S.docs.filter(F[f[0]]).length}</span></button>`).join("")}</div>
     ${list.map(cardHTML).join("")||`<div class="empty">${t("none")}</div>`}`;
-  $("#bar").innerHTML="";
+  BAR().innerHTML="";
 }
 const dues=()=>S.docs.filter(d=>d.status==="delivered").sort((a,b)=>a.deliveredAt-b.deliveredAt);
 const age=d=>Math.floor((Date.now()-d.deliveredAt)/D);
 function vDues(){
   const L=dues(), tot=L.reduce((a,d)=>a+balOf(d),0);
-  $("#view").innerHTML=`<div class="big">₹${rs(tot)}</div><div class="sub" style="margin-bottom:16px">${t("owed")} · ${L.length}</div>
+  V().innerHTML=`<div class="big">₹${rs(tot)}</div><div class="sub" style="margin-bottom:16px">${t("owed")} · ${L.length}</div>
    ${L.map(d=>{const a=age(d),m=money(d.lines,d.disc),got=paidOf(d);return `<div class="card"><div class="top"><span class="who">${esc(cust(d.cust).name)}</span><span class="amt">₹${rs(balOf(d))}</span></div>
      <div class="what">${esc(d.no)} · ${esc(what(d))}</div><span class="tag ${a>=15?"late":""}">${t("days")(a)} ${t("since")}</span>${got?`<span class="tag go">${t("got")(rs(got),rs(m.total))}</span>`:""}
      <div class="acts" style="margin-top:12px"><button class="btn" data-act="remind" data-id="${d.id}">${t("remind")}</button><button class="btn ghost" data-act="toPaid" data-id="${d.id}">${t("paid")}</button></div></div>`}).join("")||`<div class="empty">${t("none")}</div>`}`;
-  $("#bar").innerHTML="";
+  BAR().innerHTML="";
 }
 function vStock(){
   const L=S.items.filter(i=>!i.off), any=L.some(i=>tracked(i.id));
-  $("#view").innerHTML=`<div class="acts" style="margin-bottom:14px"><button class="btn" data-act="stockIn">${t("kIn")}</button><button class="btn ghost" data-act="stockCount">${t("kCount")}</button></div>
+  V().innerHTML=`<div class="acts" style="margin-bottom:14px"><button class="btn" data-act="stockIn">${t("kIn")}</button><button class="btn ghost" data-act="stockCount">${t("kCount")}</button></div>
    ${any?"":`<p class="note" id="kStart" style="margin-top:0">${t("kStart")}</p>`}
    ${L.map(i=>{const tr=tracked(i.id),h=onHand(i.id),b=booked(i.id);return `<button class="srow" data-act="stockItem" data-id="${esc(i.id)}"><span><b>${esc(iname(i.id))}</b><small>${tr?(b?`${t("kBooked")} ${qn(b)} · ${t("kFree")} ${qn(h-b)}`:""):t("kNot")}</small></span>
      <span class="sq ${tr&&(isLow(i)||h<0)?"low":""}">${tr?`${qn(h)} <small>${unit(i.unit,h)}</small>`:""}${isLow(i)?`<em class="tag late">${t("kLow")}</em>`:""}</span></button>`}).join("")}
-   <h2>${t("kHist")}</h2>${histHTML(null,15)}`;
-  $("#bar").innerHTML="";
+   <h2>${t("kHist")}</h2>${histHTML(null,deskOn?6:15)}`;
+  BAR().innerHTML="";
 }
 const payIn=since=>S.docs.reduce((a,d)=>a+(d.pays||[]).filter(p=>p.at>=since).reduce((x,p)=>x+p.amt,0),0);
 const isWon=d=>d.status!=="sent"&&d.status!=="lost";
@@ -424,7 +487,7 @@ function vToday(){
   const now=Date.now(), sod=new Date().setHours(0,0,0,0), td=S.docs.filter(d=>d.sentAt>=sod), wk=S.docs.filter(d=>d.sentAt>=now-7*D);
   const owed=dues().reduce((a,d)=>a+balOf(d),0);
   const quiet=S.docs.filter(d=>d.status==="sent"&&now-d.sentAt>3*H).sort((a,b)=>a.sentAt-b.sentAt), low=lowItems();
-  $("#view").innerHTML=`<div class="stats"><div class="stat"><b>${td.length}</b><span>${t("stSent")}</span></div><div class="stat"><b>${td.filter(isWon).length}</b><span>${t("stWon")}</span></div>
+  V().innerHTML=`<div class="stats"><div class="stat"><b>${td.length}</b><span>${t("stSent")}</span></div><div class="stat"><b>${td.filter(isWon).length}</b><span>${t("stWon")}</span></div>
     <div class="stat"><b>₹${rs(payIn(sod))}</b><span>${t("stIn")}</span></div><div class="stat"><b>₹${rs(owed)}</b><span>${t("stOwed")}</span></div></div>
     <h2>${t("wk")}</h2>
     <div class="stats three"><div class="stat"><b id="wkSent">${wk.length}</b><span>${t("wkSent")}</span></div><div class="stat"><b id="wkWon">${wk.filter(isWon).length}</b><span>${t("wkWon")}</span></div><div class="stat"><b>₹${rs(payIn(now-7*D))}</b><span>${t("wkIn")}</span></div></div>
@@ -435,11 +498,12 @@ function vToday(){
       <div class="acts" style="margin-top:12px"><button class="btn" data-act="nudge" data-id="${d.id}">${t("nudge")}</button><button class="btn ghost" data-act="toOrder" data-id="${d.id}">${t("yes")}</button></div></div>`).join("")||`<div class="empty">${t("none")}</div>`}
     <div style="margin-top:22px"><button class="btn ghost wide" data-act="more">${t("more")}</button><button class="btn ghost wide" data-act="help">${t("help")}</button>
     ${deferred?`<button class="btn ghost wide" data-act="install">${t("install")}</button>`:""}</div>`;
-  $("#bar").innerHTML="";
+  BAR().innerHTML="";
 }
 function chrome(){
   document.documentElement.lang=S.lang; document.body.classList.toggle("first",!S.setup);
   $("#shop").textContent=S.setup&&S.shop.name?S.shop.name:t("app"); $("#bPrices").textContent=t("prices"); $("#bPrices").hidden=!S.setup; $("#bLang").textContent=t("langBtn"); $("#bLang").hidden=!S.setup;
+  $("#deskBtns").innerHTML=deskOn?`<button class="pill" data-act="help" id="bHelp">${t("help")}</button><button class="pill" data-act="more" id="bMore">${t("more")}</button>`:"";
   const st=$("#strip"), since=Math.floor((Date.now()-(S.lastBackup||S.firstUse))/D);
   if(S.sample){st.hidden=false;st.className="strip";st.textContent=t("sample");st.dataset.act="clearAsk"}
   else if(S.setup&&S.docs.length&&since>=7){st.hidden=false;st.className="strip warn";st.textContent=t("noBackup")(since);st.dataset.act="backup"}
@@ -448,9 +512,33 @@ function chrome(){
   $("#nav").innerHTML=[["new","tNew"],["orders","tOrders"],["dues","tDues"],["stock","tStock"],["today","tToday"]].map(x=>
    `<button class="${S.tab===x[0]?"on":""}" data-act="tab" data-id="${x[0]}"><i></i>${t(x[1])}${B[x[0]]?`<span class="badge">${B[x[0]]}</span>`:""}</button>`).join("");
 }
-function render(){chrome();if(!S.setup)vWelcome();else(({new:vNew,orders:vOrders,dues:vDues,stock:vStock,today:vToday})[S.tab]||vNew)();save()}
+/* ---------- desktop ---------- */
+function kpiHTML(){
+  const now=Date.now(), sod=new Date().setHours(0,0,0,0), td=S.docs.filter(d=>d.sentAt>=sod), wk=S.docs.filter(d=>d.sentAt>=now-7*D);
+  const owed=dues().reduce((a,d)=>a+balOf(d),0), quiet=S.docs.filter(quietD).length, low=lowItems().length;
+  const k=(v,l,o)=>{o=o||{};const tag=o.act?"button":"div";return `<${tag} class="kpi ${o.alert?"alert":""}"${o.act?` data-act="${o.act}" data-id="${o.id||""}"`:""}><b${o.bid?` id="${o.bid}"`:""}>${v}</b><span>${l}</span></${tag}>`};
+  return `<div class="kg"><h2>${t("tToday")}</h2><div class="kr">${k(td.length,t("wkSent"))}${k(td.filter(isWon).length,t("wkWon"))}${k("₹"+rs(payIn(sod)),t("wkIn"))}</div></div>
+   <div class="kg"><h2>${t("wk")}</h2><div class="kr">${k(wk.length,t("wkSent"),{bid:"wkSent"})}${k(wk.filter(isWon).length,t("wkWon"),{bid:"wkWon"})}${k("₹"+rs(payIn(now-7*D)),t("wkIn"))}</div></div>
+   <div class="kg"><h2>${t("wNow")}</h2><div class="kr">${k("₹"+rs(owed),t("stOwed"),{act:"tab",id:"dues"})}${k(quiet,t("noAns"),{act:"kWait",alert:quiet>0})}${k(low,t("kLowH"),{act:"tab",id:"stock",alert:low>0})}</div></div>`;
+}
+const PANES=[["new","tNew",()=>vNew()],["orders","tOrders",()=>vOrders()],["dues","tDues",()=>vDues()],["stock","tStock",()=>vStock()]];
+function vDesk(){
+  const v=$("#view"), keep={}; v.querySelectorAll(".pb").forEach(p=>{keep[p.dataset.p]=p.scrollTop});
+  v.innerHTML=`<div class="kpis">${kpiHTML()}</div><div class="panes">${PANES.map(p=>`<section class="pane" id="p-${p[0]}" aria-label="${t(p[1])}"><h2 class="ph">${t(p[1])}</h2><div class="pb" data-p="${p[0]}"></div><div class="pf"></div></section>`).join("")}</div>`;
+  const spare=document.createElement("div");
+  PANES.forEach(p=>{const s=$("#p-"+p[0]);host=s.querySelector(".pb");hostBar=p[0]==="new"?s.querySelector(".pf"):spare;p[2]()});
+  host=hostBar=null; $("#bar").innerHTML="";
+  v.querySelectorAll(".pb").forEach(p=>{p.scrollTop=keep[p.dataset.p]||0});
+}
+const flash=id=>{const p=deskOn&&$("#p-"+id);if(p){p.classList.add("flash");setTimeout(()=>p.classList.remove("flash"),900)}};
+function render(){rc++;deskOn=!!S.setup&&MQ.matches;document.body.classList.toggle("desk",deskOn);chrome();
+  if(!S.setup)vWelcome();else if(deskOn)vDesk();else(({new:vNew,orders:vOrders,dues:vDues,stock:vStock,today:vToday})[S.tab]||vNew)();save()}
+/* draw again but keep the cursor where it is (a quantity was typed and the next box already has the focus) */
+function renderKeep(){const a=document.activeElement,k=a&&a!==document.body?(a.dataset.qty?`[data-qty="${a.dataset.qty}"]`:a.id?"#"+a.id:null):null;render();
+  if(k){const n=$(k);if(n){n.focus();if(n.select)n.select()}}}
 /* ---------- sheets ---------- */
-function sheet(html){$("#sheetHost").innerHTML=`<div class="scrim" data-act="closeScrim"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`}
+function sheet(html){$("#sheetHost").innerHTML=`<div class="scrim" data-act="closeScrim"><div class="sheet" role="dialog" aria-modal="true">${html}</div></div>`;
+  if(deskOn){const f=$(".sheet input:not([type=file]),.sheet .btn");if(f)f.focus()}}
 const closeSheet=()=>{$("#sheetHost").innerHTML=""};
 function sendBtn(phone,text,act,id){
   return S.sample?`<button class="btn wide" data-act="${act}" data-id="${id||""}">${t("send")}</button><p class="note">${t("sampleSend")}</p>`
@@ -475,7 +563,7 @@ function moreSheet(){sheet(`<h3>${t("settings")}</h3>
    <h2>${t("bagDisc")}</h2><div class="row2" style="margin-top:0"><input class="field" id="sD1" inputmode="numeric" value="${S.discBag[0]||""}" aria-label="${t("bagDisc")} 1"><input class="field" id="sD2" inputmode="numeric" value="${S.discBag[1]||""}" aria-label="${t("bagDisc")} 2"></div>
    <button class="btn wide" style="margin-top:14px" data-act="saveMore">${t("save")}</button>
    <h2 style="margin-top:22px">${t("backup")}</h2><p class="note" style="margin-top:0">${t("bNote")}<br>${t("lastB")(S.lastBackup?dateStr(S.lastBackup):t("never"))}</p>
-   <button class="btn ghost wide" data-act="backup">${t("backup")}</button><button class="btn ghost wide" data-act="restorePick">${t("restore")}</button>
+   ${deskOn?`<p class="note" id="wNote" style="margin-top:0">${t("wNote")}</p>`:""}<button class="btn ghost wide" data-act="backup">${t("backup")}</button><button class="btn ghost wide" data-act="restorePick">${t("restore")}</button>
    <button class="link danger" data-act="clearAsk">${t("clearAll")}</button><div class="sub">v${VER}</div>`)}
 function stockInSheet(id){
   const L=S.items.filter(i=>!i.off), sel=id||(L[0]&&L[0].id), sups=[...new Set(S.moves.filter(m=>m.sup&&!m.void).map(m=>m.sup).reverse())].slice(0,4);
@@ -517,7 +605,7 @@ async function doBackup(){
 let pending=null, deferred=null;
 /* ---------- actions ---------- */
 const A={
- tab:e=>{S.tab=e.id;render();scrollTo(0,0)}, lang:()=>{S.lang=S.lang==="en"?"ta":"en";render()}, filter:e=>{S.filter=e.id;render()},
+ tab:e=>{S.tab=e.id;render();scrollTo(0,0);flash(e.id)}, kWait:()=>{S.filter="wait";render();flash("orders")}, lang:()=>{S.lang=S.lang==="en"?"ta":"en";render()}, filter:e=>{S.filter=e.id;render()},
  setLang:e=>{const n=$("#wName"),p=$("#wPhone");if(n)S.shop.name=n.value;if(p)S.shop.phone=p.value;S.lang=e.id;render()},
  start:()=>{const n=$("#wName").value.trim();if(!n){$("#wName").placeholder=t("needName");$("#wName").focus();return}
    S.shop={name:n,phone:$("#wPhone").value.trim()};S.setup=true;S.firstUse=Date.now();render();pricesSheet();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{})},
@@ -583,13 +671,19 @@ const A={
 };
 function set(id,status,extra){const d=S.docs.find(x=>x.id===+id);if(!d)return;d.status=status;Object.assign(d,extra||{});render()}
 document.addEventListener("click",ev=>{const b=ev.target.closest("[data-act]");if(!b)return;const f=A[b.dataset.act];if(f)f(b.dataset,ev)});
-document.addEventListener("change",ev=>{const q=ev.target.dataset.qty;if(q){S.draft.qty[q]=num(ev.target.value);render()}
+/* A typed quantity: the total follows each key. The full redraw waits until a tap that is already on its way has landed,
+   so the first tap on "Make estimate" after typing is not lost. */
+document.addEventListener("pointerdown",()=>{downAt=Date.now()},true);
+document.addEventListener("change",ev=>{const q=ev.target.dataset.qty;if(q){S.draft.qty[q]=num(ev.target.value);save();const n=rc;setTimeout(()=>{if(rc===n)renderKeep()},downAt>=typedAt&&Date.now()-downAt<500?300:0)}
   if(ev.target.id==="site"){S.draft.site=ev.target.value;save()}
   if(ev.target.id==="rf"&&ev.target.files[0]){const r=new FileReader();r.onload=()=>{let o=null;try{o=JSON.parse(r.result)}catch(e){}
     if(o&&o.app==="estimate-desk"&&Array.isArray(o.docs)&&Array.isArray(o.cust)){pending=o;sheet(`<h3>${t("rTitle")}</h3><p class="note" style="margin-top:0">${t("rBody")(o.docs.length,o.cust.length,dateStr(o.at||Date.now()))}</p><button class="btn wide" data-act="restoreDo">${t("rDo")}</button><button class="btn ghost wide" data-act="close">${t("cancel")}</button>`)}
     else sheet(`<h3>${t("rBad")}</h3><button class="btn wide" data-act="close">${t("ok")}</button>`)};r.readAsText(ev.target.files[0])}});
-document.addEventListener("input",ev=>{if(ev.target.id==="cq"){S.draft.q=ev.target.value;$("#custChips").innerHTML=custChips()}});
-document.addEventListener("keydown",ev=>{if(ev.key==="Escape")closeSheet()});
+document.addEventListener("input",ev=>{if(ev.target.id==="cq"){S.draft.q=ev.target.value;$("#custChips").innerHTML=custChips()}
+  const q=ev.target.dataset.qty;if(q){typedAt=Date.now();S.draft.qty[q]=num(ev.target.value);newBar();save()}});
+document.addEventListener("keydown",ev=>{if(ev.key==="Escape")closeSheet();
+  if(ev.key==="Enter"&&ev.target.dataset&&ev.target.dataset.qty){S.draft.qty[ev.target.dataset.qty]=num(ev.target.value);if(S.draft.cust&&draftLines().length){ev.target.blur();A.make()}}});
+MQ.addEventListener("change",()=>{closeSheet();render()});
 window.addEventListener("beforeinstallprompt",ev=>{ev.preventDefault();deferred=ev;if(S.setup&&S.tab==="today"&&!$("#sheetHost").innerHTML)render()});
 window.EstimateDesk={exportData,importData:o=>{const ok=importData(o);if(ok)render();return ok},version:VER,stock:id=>({tracked:tracked(id),onHand:onHand(id),booked:booked(id)})};
 render();

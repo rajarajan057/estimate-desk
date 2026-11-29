@@ -1,6 +1,6 @@
 // Offline shell for the estimate desk. The page is fetched fresh when there is a network and from the cache when there is none.
 // It caches only the app's own files. His data is in the phone's localStorage and never passes through here.
-const CACHE = "estimate-desk-shell-1.1";
+const CACHE = "estimate-desk-shell-1.2";
 const SHELL = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 
 self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
